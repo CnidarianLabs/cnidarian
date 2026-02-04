@@ -1,0 +1,31 @@
+{
+  "name": "cnidarian",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unified AI agent distribution - OpenClaw + LangGraph + pgvector + Web3",
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "vitest",
+    "test:coverage": "vitest --coverage",
+    "lint": "eslint packages apps --ext .ts,.tsx",
+    "typecheck": "tsc --noEmit",
+    "clean": "pnpm -r exec rm -rf dist node_modules",
+    "dev": "pnpm -r --parallel dev"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "typescript": "^5.3.3",
+    "tsup": "^8.0.1",
+    "vitest": "^1.2.0",
+    "@vitest/coverage-v8": "^1.2.0",
+    "eslint": "^8.56.0",
+    "@typescript-eslint/eslint-plugin": "^6.19.0",
+    "@typescript-eslint/parser": "^6.19.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@9.0.0"
+}

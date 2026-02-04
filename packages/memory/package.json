@@ -1,0 +1,71 @@
+{
+  "name": "@cnidarian/memory",
+  "version": "0.1.0",
+  "description": "PostgreSQL + pgvector memory service for Cnidarian AI agents",
+  "type": "module",
+  "license": "MIT",
+  "author": "Saul Loveman",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saulbuilds/cnidarian.git",
+    "directory": "packages/memory"
+  },
+  "homepage": "https://docs.cnidarian.org",
+  "bugs": {
+    "url": "https://github.com/saulbuilds/cnidarian/issues"
+  },
+  "keywords": [
+    "cnidarian",
+    "ai",
+    "agent",
+    "memory",
+    "postgres",
+    "pgvector",
+    "semantic-search",
+    "drizzle"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": ["dist", "README.md", "LICENSE", "CHANGELOG.md"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "test:unit": "vitest run --exclude='**/*.integration.test.ts'",
+    "test:integration": "vitest run --include='**/*.integration.test.ts'",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio"
+  },
+  "dependencies": {
+    "@cnidarian/core": "workspace:*",
+    "better-sqlite3": "^11.0.0",
+    "drizzle-orm": "^0.35.0",
+    "pg": "^8.11.3",
+    "pgvector": "^0.2.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.8",
+    "@types/node": "^20.11.0",
+    "@types/pg": "^8.11.0",
+    "drizzle-kit": "^0.26.0",
+    "typescript": "^5.3.3",
+    "tsup": "^8.0.1",
+    "vitest": "^1.2.0"
+  }
+}

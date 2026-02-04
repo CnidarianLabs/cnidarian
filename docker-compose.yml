@@ -1,0 +1,318 @@
+version: '3.8'
+
+# Cnidarian Docker Compose Configuration
+#
+# Services:
+# - postgres: PostgreSQL with pgvector for memory storage
+# - postgres-test: PostgreSQL for testing (tmpfs for speed)
+# - redis: Redis for caching and session storage
+# - api: Express.js REST API
+# - web: Next.js web dashboard
+# - browser: Playwright browser automation service
+# - ide: code-server IDE instances
+#
+# Usage:
+#   Development:  docker-compose up -d
+#   Production:   docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#   Testing:      docker-compose up -d postgres-test
+
+services:
+  # ============================================================================
+  # Database Services
+  # ============================================================================
+
+  # PostgreSQL with pgvector for memory storage
+  # IMPORTANT: Set POSTGRES_PASSWORD in your .env file before starting!
+  # Run "cnidarian init" to generate secure credentials.
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: cnidarian-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - run cnidarian init}
+      POSTGRES_DB: ${POSTGRES_DB:-cnidarian}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $POSTGRES_USER -d ${POSTGRES_DB:-cnidarian}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cnidarian
+
+  # PostgreSQL for testing (separate instance with tmpfs)
+  postgres-test:
+    image: pgvector/pgvector:pg16
+    container_name: cnidarian-postgres-test
+    environment:
+      POSTGRES_USER: cnidarian_test
+      POSTGRES_PASSWORD: cnidarian_test
+      POSTGRES_DB: cnidarian_test
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cnidarian_test -d cnidarian_test"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+    networks:
+      - cnidarian
+    profiles:
+      - test
+
+  # Redis for caching and pub/sub
+  redis:
+    image: redis:7-alpine
+    container_name: cnidarian-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - cnidarian
+
+  # ============================================================================
+  # Application Services
+  # ============================================================================
+
+  # API Server
+  # IMPORTANT: Set JWT_SECRET, ENCRYPTION_KEY, and TOKEN_SECRET in your .env file!
+  # Run "cnidarian init" to generate secure secrets.
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    container_name: cnidarian-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3001
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-cnidarian}
+      REDIS_URL: redis://redis:6379
+      BROWSER_SERVICE_URL: http://browser:3000
+      IDE_SERVICE_URL: http://ide:8080
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - run cnidarian init}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY is required - run cnidarian init}
+      TOKEN_SECRET: ${TOKEN_SECRET:?TOKEN_SECRET is required - run cnidarian init}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+    ports:
+      - "${API_PORT:-3001}:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - cnidarian
+    profiles:
+      - app
+
+  # Web Dashboard
+  web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+    container_name: cnidarian-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3000
+      API_URL: http://api:3001
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      - api
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - cnidarian
+    profiles:
+      - app
+
+  # ============================================================================
+  # Sandbox Services
+  # ============================================================================
+
+  # Browser Automation Service
+  browser:
+    build:
+      context: ./docker/browser
+      dockerfile: Dockerfile
+    container_name: cnidarian-browser
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3000
+      MAX_CONTEXTS: ${BROWSER_MAX_CONTEXTS:-10}
+      MAX_PAGES_PER_CONTEXT: ${BROWSER_MAX_PAGES:-20}
+      DEFAULT_TIMEOUT: ${BROWSER_DEFAULT_TIMEOUT:-30000}
+      NAVIGATION_TIMEOUT: ${BROWSER_NAVIGATION_TIMEOUT:-60000}
+      ALLOWED_DOMAINS: ${BROWSER_ALLOWED_DOMAINS:-}
+      BLOCKED_DOMAINS: ${BROWSER_BLOCKED_DOMAINS:-}
+      RECORD_VIDEO: ${BROWSER_RECORD_VIDEO:-false}
+    ports:
+      - "${BROWSER_PORT:-3002}:3000"
+    volumes:
+      - browser_data:/data
+    # Security: Run with limited capabilities
+    cap_drop:
+      - ALL
+    cap_add:
+      - SYS_ADMIN  # Required for Chrome sandbox
+    security_opt:
+      - seccomp=unconfined  # Required for Playwright
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - cnidarian
+    profiles:
+      - sandbox
+
+  # IDE Service (code-server)
+  ide:
+    build:
+      context: ./docker/ide
+      dockerfile: Dockerfile
+    container_name: cnidarian-ide
+    restart: unless-stopped
+    environment:
+      AUTH_TYPE: ${IDE_AUTH_TYPE:-none}
+      PASSWORD: ${IDE_PASSWORD:-}
+      WORKSPACE_ID: ${IDE_WORKSPACE_ID:-default}
+      AGENT_ID: ${IDE_AGENT_ID:-system}
+      GIT_EMAIL: ${GIT_EMAIL:-agent@cnidarian.cloud}
+      GIT_NAME: ${GIT_NAME:-Cnidarian Agent}
+    ports:
+      - "${IDE_PORT:-8080}:8080"
+    volumes:
+      - ide_workspaces:/workspace
+      - ide_extensions:/home/coder/.local/share/code-server/extensions
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '0.25'
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - cnidarian
+    profiles:
+      - sandbox
+
+  # ============================================================================
+  # Observability (Optional)
+  # ============================================================================
+
+  # Prometheus for metrics
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: cnidarian-prometheus
+    restart: unless-stopped
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+    networks:
+      - cnidarian
+    profiles:
+      - observability
+
+  # Grafana for dashboards
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: cnidarian-grafana
+    restart: unless-stopped
+    ports:
+      - "${GRAFANA_PORT:-3003}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+    networks:
+      - cnidarian
+    profiles:
+      - observability
+
+# ============================================================================
+# Networks
+# ============================================================================
+
+networks:
+  cnidarian:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+# ============================================================================
+# Volumes
+# ============================================================================
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  browser_data:
+    driver: local
+  ide_workspaces:
+    driver: local
+  ide_extensions:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local

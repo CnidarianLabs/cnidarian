@@ -1,0 +1,155 @@
+---
+# Browser ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: browser-config
+  namespace: cnidarian
+data:
+  NODE_ENV: production
+  PORT: "3000"
+  MAX_CONTEXTS: "10"
+  MAX_PAGES_PER_CONTEXT: "20"
+  DEFAULT_TIMEOUT: "30000"
+  NAVIGATION_TIMEOUT: "60000"
+  RECORD_VIDEO: "false"
+---
+# Browser PersistentVolumeClaim
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: browser-data-pvc
+  namespace: cnidarian
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: standard
+---
+# Browser Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: browser
+  namespace: cnidarian
+  labels:
+    app: browser
+    app.kubernetes.io/name: browser
+    app.kubernetes.io/component: sandbox
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: browser
+  template:
+    metadata:
+      labels:
+        app: browser
+    spec:
+      containers:
+        - name: browser
+          image: ghcr.io/cnidarian/browser:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: browser-config
+          volumeMounts:
+            - name: browser-data
+              mountPath: /data
+            - name: dshm
+              mountPath: /dev/shm
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: 2000m
+              memory: 4Gi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: browser-data
+          persistentVolumeClaim:
+            claimName: browser-data-pvc
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - browser
+                topologyKey: kubernetes.io/hostname
+---
+# Browser Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: browser
+  namespace: cnidarian
+spec:
+  selector:
+    app: browser
+  ports:
+    - port: 3000
+      targetPort: 3000
+  type: ClusterIP
+---
+# Browser HorizontalPodAutoscaler
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: browser-hpa
+  namespace: cnidarian
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: browser
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 70

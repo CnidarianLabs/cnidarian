@@ -1,0 +1,121 @@
+{
+  "name": "@cnidarian/sdk",
+  "version": "0.1.0",
+  "description": "Unified SDK for Cnidarian AI agents - all packages in one import",
+  "type": "module",
+  "license": "MIT",
+  "author": "Saul Loveman",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saulbuilds/cnidarian.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://docs.cnidarian.org",
+  "bugs": {
+    "url": "https://github.com/saulbuilds/cnidarian/issues"
+  },
+  "keywords": [
+    "cnidarian",
+    "ai",
+    "agent",
+    "sdk",
+    "langraph",
+    "memory",
+    "orchestrator",
+    "gateway",
+    "browser",
+    "ide"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js",
+      "require": "./dist/core.cjs"
+    },
+    "./memory": {
+      "types": "./dist/memory.d.ts",
+      "import": "./dist/memory.js",
+      "require": "./dist/memory.cjs"
+    },
+    "./orchestrator": {
+      "types": "./dist/orchestrator.d.ts",
+      "import": "./dist/orchestrator.js",
+      "require": "./dist/orchestrator.cjs"
+    },
+    "./gateway": {
+      "types": "./dist/gateway.d.ts",
+      "import": "./dist/gateway.js",
+      "require": "./dist/gateway.cjs"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js",
+      "require": "./dist/browser.cjs"
+    },
+    "./ide": {
+      "types": "./dist/ide.d.ts",
+      "import": "./dist/ide.js",
+      "require": "./dist/ide.cjs"
+    },
+    "./api": {
+      "types": "./dist/api.d.ts",
+      "import": "./dist/api.js",
+      "require": "./dist/api.cjs"
+    },
+    "./auth": {
+      "types": "./dist/auth.d.ts",
+      "import": "./dist/auth.js",
+      "require": "./dist/auth.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cnidarian/core": "workspace:*",
+    "@cnidarian/memory": "workspace:*",
+    "@cnidarian/orchestrator": "workspace:*",
+    "@cnidarian/gateway": "workspace:*",
+    "@cnidarian/browser": "workspace:*",
+    "@cnidarian/ide": "workspace:*",
+    "@cnidarian/api": "workspace:*",
+    "@cnidarian/auth": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "tsup": "^8.0.1",
+    "typescript": "^5.3.3",
+    "vitest": "^1.2.0"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.0.0",
+    "react": "^18.0.0",
+    "wagmi": "^2.15.0"
+  },
+  "peerDependenciesMeta": {
+    "@tanstack/react-query": { "optional": true },
+    "react": { "optional": true },
+    "wagmi": { "optional": true }
+  }
+}

@@ -1,0 +1,166 @@
+---
+# IDE ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ide-config
+  namespace: cnidarian
+data:
+  AUTH_TYPE: none
+  DISABLE_TELEMETRY: "true"
+  DISABLE_UPDATE_CHECK: "true"
+  GIT_EMAIL: agent@cnidarian.cloud
+  GIT_NAME: Cnidarian Agent
+---
+# IDE PersistentVolumeClaim for workspaces
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ide-workspaces-pvc
+  namespace: cnidarian
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 50Gi
+  storageClassName: standard
+---
+# IDE PersistentVolumeClaim for extensions
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ide-extensions-pvc
+  namespace: cnidarian
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: standard
+---
+# IDE Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ide
+  namespace: cnidarian
+  labels:
+    app: ide
+    app.kubernetes.io/name: ide
+    app.kubernetes.io/component: sandbox
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: ide
+  template:
+    metadata:
+      labels:
+        app: ide
+    spec:
+      containers:
+        - name: ide
+          image: ghcr.io/cnidarian/ide:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: ide-config
+          volumeMounts:
+            - name: workspaces
+              mountPath: /workspace
+            - name: extensions
+              mountPath: /home/coder/.local/share/code-server/extensions
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 2000m
+              memory: 4Gi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: workspaces
+          persistentVolumeClaim:
+            claimName: ide-workspaces-pvc
+        - name: extensions
+          persistentVolumeClaim:
+            claimName: ide-extensions-pvc
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - ide
+                topologyKey: kubernetes.io/hostname
+---
+# IDE Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: ide
+  namespace: cnidarian
+spec:
+  selector:
+    app: ide
+  ports:
+    - port: 8080
+      targetPort: 8080
+  type: ClusterIP
+---
+# IDE HorizontalPodAutoscaler
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ide-hpa
+  namespace: cnidarian
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ide
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 70

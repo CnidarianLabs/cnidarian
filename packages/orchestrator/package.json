@@ -1,0 +1,65 @@
+{
+  "name": "@cnidarian/orchestrator",
+  "version": "0.1.0",
+  "description": "LangGraph orchestration for Cnidarian AI agents",
+  "type": "module",
+  "license": "MIT",
+  "author": "Saul Loveman",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saulbuilds/cnidarian.git",
+    "directory": "packages/orchestrator"
+  },
+  "homepage": "https://docs.cnidarian.org",
+  "bugs": {
+    "url": "https://github.com/saulbuilds/cnidarian/issues"
+  },
+  "keywords": [
+    "cnidarian",
+    "ai",
+    "agent",
+    "orchestrator",
+    "langgraph",
+    "langchain",
+    "mcp",
+    "tools"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": ["dist", "README.md", "LICENSE", "CHANGELOG.md"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "test:unit": "vitest run --exclude='**/*.integration.test.ts'",
+    "test:integration": "vitest run --include='**/*.integration.test.ts'",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cnidarian/core": "workspace:*",
+    "@cnidarian/memory": "workspace:*",
+    "@langchain/core": "^0.3.0",
+    "@langchain/langgraph": "^0.2.0",
+    "@langchain/community": "^0.3.0",
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.22.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "typescript": "^5.3.3",
+    "tsup": "^8.0.1",
+    "vitest": "^1.2.0"
+  }
+}
