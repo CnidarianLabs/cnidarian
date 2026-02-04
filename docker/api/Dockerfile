@@ -7,7 +7,7 @@
 # - Integration with browser and IDE services
 # - Health checks and graceful shutdown
 
-FROM node:20-slim AS base
+FROM node:25-slim AS base
 
 # Install pnpm
 RUN npm install -g pnpm@9
@@ -45,7 +45,7 @@ RUN pnpm --filter @jellyfish/api build
 # ============================================================================
 # Production stage
 # ============================================================================
-FROM node:20-slim AS production
+FROM node:25-slim AS production
 
 # Install dumb-init for proper signal handling
 RUN apt-get update && apt-get install -y --no-install-recommends \
