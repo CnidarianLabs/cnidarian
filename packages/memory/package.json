@@ -64,7 +64,7 @@
     "@types/node": "^20.11.0",
     "@types/pg": "^8.11.0",
     "drizzle-kit": "^0.26.0",
-    "typescript": "^5.3.3",
+    "typescript": "^6.0.2",
     "tsup": "^8.0.1",
     "vitest": "^1.2.0"
   }
