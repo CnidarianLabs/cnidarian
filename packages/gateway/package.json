@@ -54,7 +54,7 @@
     "@cnidarian/core": "workspace:*",
     "@cnidarian/memory": "workspace:*",
     "@cnidarian/orchestrator": "workspace:*",
-    "discord.js": "^14.25.1",
+    "discord.js": "^14.26.3",
     "eventemitter3": "^5.0.1",
     "telegraf": "^4.16.3"
   },
